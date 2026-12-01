@@ -1,24 +1,39 @@
 # HumanConfidence
 #
-# Returns High, Medium, Low or Unknown for the confidence that the request
-# came from a device being used by a human who is viewing the page.
+# Returns High, Medium or Low for the confidence that the request came
+# from a device being used by a human who is viewing the page.
 #
-# THIS SCRIPT IS A DRAFT AT VERSION 0.8.0. The thresholds below have not
+# THIS SCRIPT IS A DRAFT AT VERSION 0.9.0. The thresholds below have not
 # been reviewed by the 51Degrees Senior Data Operators, which is the one
 # thing holding it below 1.0.0.
 #
 # How it decides
 # --------------
-# Proof of automation answers Low first. Where the 51Degrees JavaScript
-# has not run the answer is Unknown. Otherwise signals that a human may
-# be there are counted, such as the window being in view or the
-# connection being one people browse on. Every signal passing on a
+# Proof of automation answers Low first. Otherwise signals that a human
+# may be there are counted, such as the window not being out of view or
+# the connection being one people browse on. Every signal passing on a
 # recently updated browser is High, one failing is Medium, and more is
-# Low.
+# Low. Until the 51Degrees JavaScript has run, the window and the web
+# driver have not been measured, and neither counts for or against a
+# human.
 #
 # The rest of this comment records why the script is the way it is. The
 # exact checks are the Checks and Rules below, and the cases file proves
 # them, so they are not described again here.
+#
+# What changed in 0.9.0, and why
+# ------------------------------
+# Unknown is no longer a value this property returns. HumanConfidence is
+# read as High, Medium or Low, and where it cannot be worked out the
+# property has no value with a message saying why, so Unknown was a
+# fourth answer that no consumer handles.
+#
+# A window or web driver that has not been measured now neither proves
+# nor counts against a human, which is how the cloud service's own Human
+# Confidence script treats them. A current browser on an ordinary
+# connection is High from the first request. A window that was measured
+# and found not in view still counts as one failed check, and a web
+# driver that was measured and found is still Low.
 #
 # What changed in 0.8.0, and why
 # ------------------------------
@@ -108,13 +123,8 @@
 # Safari on an iPhone came out Low, and Low is published as almost
 # certainly no human being involved in viewing the page.
 #
-# Why Unknown is a value and IsMandatory is false
-# -----------------------------------------------
-# Unknown says every property was read and the one that decides the
-# question had not been measured. No value says a property the script
-# names could not be read, and its message names that property. The two
-# are different facts and a consumer needs to be able to tell them apart.
-#
+# Why IsMandatory is false
+# ------------------------
 # IsMandatory is false because the property has no value wherever any
 # source property cannot be read. DefaultValue is absent because the
 # rules end in an Else, so nothing ever reads it.
@@ -210,10 +220,10 @@
 
 Format: 1
 Name: HumanConfidence
-Version: 0.8.0
+Version: 0.9.0
 Output:
   Name: HumanConfidence
-  Description: The confidence that the request came from a device being used by a human who is viewing the page. Returns one of High, Medium, Low or Unknown. Whether the browser window was in view cannot be known from the request alone, so until the 51Degrees JavaScript has run the answer is Unknown.
+  Description: The confidence that the request came from a device being used by a human who is viewing the page. Returns one of High, Medium or Low.
   ValueType: string
   IsList: false
   IsMandatory: false
@@ -228,15 +238,13 @@ Output:
       Description: The evidence is mixed and the request cannot be placed either way. A human may be viewing the page.
     - Name: Low
       Description: Almost certainly no human is directly involved in viewing the page content.
-    - Name: Unknown
-      Description: The 51Degrees JavaScript has not run on this request, so whether the browser window was in view was never measured and no confidence can be given. The first request of a session, and every request of an integration that never runs the JavaScript, answers this.
 Checks:
   IsCrawler:    { Property: device.IsCrawler,    Eq: true }
   HasWebDriver: { Property: device.HasWebDriver, Eq: "True" }
   IsHeadless:   { Property: device.IsHeadless,   Eq: true }
-  WindowNotMeasured: { Property: device.IsVisible,    Eq: "Unknown" }
-  WebDriverNotAsked: { Property: device.HasWebDriver, Eq: "Unknown" }
-  WindowInView: { Property: device.IsVisible,    Eq: "True" }
+  # Not measured until the 51Degrees JavaScript has run, and only a window
+  # measured and found not in view counts against a human.
+  WindowNotAgainstHuman: { Property: device.IsVisible, In: ["True", "Unknown"] }
   # A missing release date reaches the script as 0, so Le: 0 is how one
   # is recognised. The preview year is tested for the reason given on
   # BrowserIsFresh.
@@ -281,15 +289,12 @@ Rules:
   - When: { Check: IsHeadless }
     Then: Low
   - When:
-      Any: [ { Check: WindowNotMeasured }, { Check: WebDriverNotAsked } ]
-    Then: Unknown
-  - When:
-      Failed: [WindowInView, BrowserIsFresh, BrowserIsCurrent,
+      Failed: [WindowNotAgainstHuman, BrowserIsFresh, BrowserIsCurrent,
         AddressNotAgainstHuman, ConnectionCarriesPeople]
       Eq: 0
     Then: High
   - When:
-      Failed: [WindowInView, BrowserIsCurrent,
+      Failed: [WindowNotAgainstHuman, BrowserIsCurrent,
         AddressNotAgainstHuman, ConnectionCarriesPeople]
       Le: 1
     Then: Medium
