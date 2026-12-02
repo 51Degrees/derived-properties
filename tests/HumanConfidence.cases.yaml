@@ -12,13 +12,13 @@
 # not be read, which is what Expect: { Missing: [...] } below asserts.
 #
 # Two of them, device.IsVisible and device.HasWebDriver, carry the
-# string Unknown until the 51Degrees JavaScript has run, and the script
-# reads both as strings so that it can see that value rather than losing
-# it. An unmeasured window or web driver neither proves nor counts
-# against a human, and the case named "the first request of a session,
-# before the JavaScript has run" is the one a reader should look at
-# first. The window table below writes out what the script answers for
-# each of True, Unknown and False.
+# string Unknown until the 51Degrees JavaScript has run. The script reads
+# both as booleans and Unknown is never read as a boolean, so until the
+# JavaScript has run there is no value, and the message names whichever
+# of the two held Unknown. The case named "the first request of a
+# session, before the JavaScript has run" is the one a reader should look
+# at first. The window table below writes out what the script answers
+# for each of True, Unknown and False.
 #
 # Between them these cases reach every rule and all three output values,
 # which `node tools/run-cases.mjs` checks and fails on.
@@ -297,13 +297,9 @@ Cases:
         - device.BrowserReleaseYear
         - device.BrowserPreviewYear
 
-  # The two properties this version is about, absent rather than carrying
-  # Unknown. Answering the value Unknown is for a property that is present
-  # and says it does not know. A property that is not there at all is a
-  # different thing, and it keeps the ordinary no value behaviour with the
-  # message naming it, because a script cannot read a property it names.
-  # These two cases are the ones a reviewer of 0.7.0 should look at, since
-  # the Unknown rule must not swallow them.
+  # The two properties the JavaScript measures, absent rather than
+  # carrying Unknown. Absent and Unknown both leave no value, and only the
+  # reason in the message differs.
   - Name: device.IsVisible is absent rather than Unknown
     Properties:
       device.IsCrawler: false
@@ -351,9 +347,8 @@ Cases:
   # infers. N/A is not false, the string Unknown is not zero and an empty
   # string is not false, so every property the script reads as a Bool or
   # as an Int is absent here and the message must name all of them rather
-  # than only the first. device.IsVisible and device.HasWebDriver are read
-  # as strings, so Unknown reads as itself and both are present, which is
-  # the whole point of reading those two as strings.
+  # than only the first. That includes device.IsVisible and
+  # device.HasWebDriver, which hold Unknown.
   - Name: N/A, Unknown and empty strings never become false or zero
     Properties:
       device.IsCrawler: { String: "N/A" }
@@ -368,7 +363,9 @@ Cases:
     Expect:
       Missing:
         - device.IsCrawler
+        - device.HasWebDriver
         - device.IsHeadless
+        - device.IsVisible
         - device.BrowserReleaseYear
         - device.BrowserPreviewYear
         - device.BrowserPreviewAge
@@ -411,12 +408,12 @@ Cases:
       ip.ConnectionType: Broadband
     Expect: { Missing: [ ip.HumanProbability ] }
 
-  # High, and the case to read first. The 51Degrees JavaScript has not
+  # No value, and the case to read first. The 51Degrees JavaScript has not
   # run, so device.IsVisible and device.HasWebDriver both carry Unknown.
-  # Every server side check passes and neither unmeasured property counts
-  # against a human, so a current browser on an ordinary connection is
-  # High from the first request. A pipeline that never runs the
-  # JavaScript looks exactly like this on every request.
+  # Every server side check passes, but nothing has measured the window,
+  # so there is no evidence for any answer and the message names both
+  # properties. A pipeline that never runs the JavaScript looks exactly
+  # like this on every request.
   - Name: the first request of a session, before the JavaScript has run
     Properties:
       device.IsCrawler: false
@@ -429,11 +426,17 @@ Cases:
       device.BrowserPreviewAge: 2
       ip.HumanProbability: 9
       ip.ConnectionType: Broadband
-    Expect: { Value: High }
+    Expect:
+      Missing:
+        - device.HasWebDriver
+        - device.IsVisible
 
-  # Low. A crawler is Low whether or not the JavaScript ran, because the
-  # three decisive checks are read first.
-  - Name: a crawler is Low before the JavaScript has run
+  # No value for a declared crawler either. Every property the script
+  # names is read before any rule runs, so the crawler rule is never
+  # reached until the JavaScript has run. The case "a declared crawler
+  # with every other check passing" is the same request afterwards, and
+  # is Low.
+  - Name: a crawler has no value before the JavaScript has run
     Properties:
       device.IsCrawler: true
       device.HasWebDriver: { String: "Unknown" }
@@ -445,10 +448,13 @@ Cases:
       device.BrowserPreviewAge: 2
       ip.HumanProbability: 9
       ip.ConnectionType: Broadband
-    Expect: { Value: Low }
+    Expect:
+      Missing:
+        - device.HasWebDriver
+        - device.IsVisible
 
-  # Low. A headless browser is decisive from the request alone as well.
-  - Name: a headless browser is Low before the JavaScript has run
+  # The same holds for a headless browser.
+  - Name: a headless browser has no value before the JavaScript has run
     Properties:
       device.IsCrawler: false
       device.HasWebDriver: { String: "Unknown" }
@@ -460,9 +466,12 @@ Cases:
       device.BrowserPreviewAge: 2
       ip.HumanProbability: 9
       ip.ConnectionType: Broadband
-    Expect: { Value: Low }
+    Expect:
+      Missing:
+        - device.HasWebDriver
+        - device.IsVisible
 
-  # High, with every value in its string form, which is how the two
+  # No value, with every value in its string form, which is how the two
   # arrive from a data file.
   - Name: the first request of a session, every value in its string form
     Properties:
@@ -476,7 +485,10 @@ Cases:
       device.BrowserPreviewAge: { String: "2" }
       ip.HumanProbability: { String: "9" }
       ip.ConnectionType: { String: "Broadband" }
-    Expect: { Value: High }
+    Expect:
+      Missing:
+        - device.HasWebDriver
+        - device.IsVisible
 
   # Medium. One counted check failed, being ConnectionCarriesPeople,
   # because the address is on a hosting or anonymising connection. The
@@ -549,8 +561,7 @@ Cases:
     Expect: { Value: Low }
 
   # ------------------------------------------------------------------
-  # The window table, one case for every row of the table in the head
-  # comment of the script.
+  # The window table, one case for every row of the table below.
   #
   # Each case below writes device.IsVisible in its string form, being
   # True, Unknown or False, and varies how many of the other three
@@ -560,14 +571,16 @@ Cases:
   # rating the address 2, which is inside the published 0 to 3 low band.
   # Every other property is held still, so the only thing moving between
   # these cases is the window and the number of other failures.
+  # device.HasWebDriver is False throughout, so the Unknown rows turn on
+  # the window alone.
   #
-  #   device.IsVisible   others failed   band
+  #   device.IsVisible   others failed   answer
   #   True               0               High
   #   True               1               Medium
   #   True               2 or more       Low
-  #   Unknown            0               High
-  #   Unknown            1               Medium
-  #   Unknown            2 or more       Low
+  #   Unknown            0               no value
+  #   Unknown            1               no value
+  #   Unknown            2 or more       no value
   #   False              0               Medium
   #   False              1 or more       Low
   # ------------------------------------------------------------------
@@ -619,12 +632,12 @@ Cases:
       ip.ConnectionType: Broadband
     Expect: { Value: Low }
 
-  # Unknown, none of the other three failed. High, because a window
-  # nobody has measured doesn't count against a human.
+  # Unknown, none of the other three failed. No value, because nobody
+  # has measured the window, however good the rest of the request looks.
   - Name: the window was not measured and nothing else failed
     Properties:
       device.IsCrawler: false
-      device.HasWebDriver: { String: "Unknown" }
+      device.HasWebDriver: { String: "False" }
       device.IsHeadless: false
       device.IsVisible: { String: "Unknown" }
       device.BrowserReleaseYear: 2026
@@ -633,14 +646,14 @@ Cases:
       device.BrowserPreviewAge: 2
       ip.HumanProbability: 9
       ip.ConnectionType: Broadband
-    Expect: { Value: High }
+    Expect: { Missing: [ device.IsVisible ] }
 
-  # Unknown, one of the other three failed. Medium, being the one
-  # failure the Medium rule allows. The unmeasured window isn't counted.
+  # Unknown, one of the other three failed. Still no value, because
+  # nothing is counted until the window has been measured.
   - Name: the window was not measured and one other check failed
     Properties:
       device.IsCrawler: false
-      device.HasWebDriver: { String: "Unknown" }
+      device.HasWebDriver: { String: "False" }
       device.IsHeadless: false
       device.IsVisible: { String: "Unknown" }
       device.BrowserReleaseYear: 2019
@@ -649,14 +662,14 @@ Cases:
       device.BrowserPreviewAge: 85
       ip.HumanProbability: 9
       ip.ConnectionType: Broadband
-    Expect: { Value: Medium }
+    Expect: { Missing: [ device.IsVisible ] }
 
-  # Unknown, two of the other three failed. Low, as with a window in
-  # view.
+  # Unknown, two of the other three failed. Still no value, however much
+  # else is against the request.
   - Name: the window was not measured and two other checks failed
     Properties:
       device.IsCrawler: false
-      device.HasWebDriver: { String: "Unknown" }
+      device.HasWebDriver: { String: "False" }
       device.IsHeadless: false
       device.IsVisible: { String: "Unknown" }
       device.BrowserReleaseYear: 2019
@@ -665,7 +678,7 @@ Cases:
       device.BrowserPreviewAge: 85
       ip.HumanProbability: 2
       ip.ConnectionType: Broadband
-    Expect: { Value: Low }
+    Expect: { Missing: [ device.IsVisible ] }
 
   # False, none of the other three failed. Medium, because the window
   # was measured and was not in view, which is one failed check.
@@ -686,7 +699,7 @@ Cases:
   # False, one of the other three failed. Low, being two failed checks.
   # This is the row that shows a measured window is treated differently
   # from an unmeasured one, because the same request with Unknown in
-  # place of False is Medium.
+  # place of False has no value.
   - Name: the window was measured and was not in view, one other check failed
     Properties:
       device.IsCrawler: false
@@ -701,10 +714,10 @@ Cases:
       ip.ConnectionType: Broadband
     Expect: { Value: Low }
 
-  # A web driver that has not been asked about does not force Low, and
-  # the request is left to the counted checks. The window is in view here
-  # so that this case turns on the web driver alone.
-  - Name: an unasked web driver question doesn't count against a human
+  # A web driver that has not been asked about leaves no value, as an
+  # unmeasured window does. The window is in view here so that this case
+  # turns on the web driver alone.
+  - Name: an unasked web driver question leaves no value
     Properties:
       device.IsCrawler: false
       device.HasWebDriver: { String: "Unknown" }
@@ -716,14 +729,13 @@ Cases:
       device.BrowserPreviewAge: 2
       ip.HumanProbability: 9
       ip.ConnectionType: Broadband
-    Expect: { Value: High }
+    Expect: { Missing: [ device.HasWebDriver ] }
 
-  # A value of device.IsVisible that the script does not know fails the
-  # window check, so it is read the same way as False and the answer is
-  # Medium with nothing else failing. The data does not carry such a
-  # value today and this case pins the safe direction for the day it
-  # does.
-  - Name: a window value the script does not know is read as not in view
+  # A value of device.IsVisible other than True, False or Unknown cannot
+  # be read as a boolean either, so it leaves no value rather than being
+  # counted for or against a human. The data does not carry such a value
+  # today and this case pins the behaviour for the day it does.
+  - Name: a window value the script does not know leaves no value
     Properties:
       device.IsCrawler: false
       device.HasWebDriver: { String: "False" }
@@ -735,11 +747,11 @@ Cases:
       device.BrowserPreviewAge: 2
       ip.HumanProbability: 9
       ip.ConnectionType: Broadband
-    Expect: { Value: Medium }
+    Expect: { Missing: [ device.IsVisible ] }
 
-  # Version 0.6.0. High needs a browser released in the last three
-  # months. These four walk the boundary and prove that an older browser
-  # only stops High, and does not on its own take a request any lower.
+  # High needs a browser released in the last three months. These four
+  # walk the boundary and prove that an older browser only stops High,
+  # and does not on its own take a request any lower.
   - Name: a browser three months old still reaches High
     Properties:
       device.IsCrawler: false
@@ -803,7 +815,7 @@ Cases:
 
   # An unmeasured window and a browser past three months, which is the
   # ordinary first request from a device that has not updated recently.
-  # Medium, because the older browser stops High and nothing fails.
+  # No value, because the window decides before the browser is looked at.
   - Name: an unmeasured window and a browser past three months
     Properties:
       device.IsCrawler: false
@@ -816,9 +828,12 @@ Cases:
       device.BrowserPreviewAge: 19
       ip.HumanProbability: 9
       ip.ConnectionType: Broadband
-    Expect: { Value: Medium }
+    Expect:
+      Missing:
+        - device.HasWebDriver
+        - device.IsVisible
 
-  # Version 0.8.0. A browser the data file has seen in preview but not
+  # A browser the data file has seen in preview but not
   # yet in release. The release year and age are 0, which is what the
   # typed accessor of the device detection engine hands a script for a
   # stored N/A (common-cxx ResultsBase::getValueAsInteger).
@@ -928,8 +943,9 @@ Cases:
       ip.ConnectionType: Broadband
     Expect: { Value: Medium }
 
-  # The preview date does not change the order of the rules. An unmeasured
-  # window still reaches High and a crawler still answers Low.
+  # The preview date changes nothing about the window. An unmeasured
+  # window still leaves no value, and a crawler whose window was measured
+  # still answers Low.
   - Name: a browser in preview before the JavaScript has run
     Properties:
       device.IsCrawler: false
@@ -942,7 +958,10 @@ Cases:
       device.BrowserPreviewAge: 1
       ip.HumanProbability: 9
       ip.ConnectionType: Broadband
-    Expect: { Value: High }
+    Expect:
+      Missing:
+        - device.HasWebDriver
+        - device.IsVisible
 
   - Name: a crawler on a browser in preview
     Properties:
