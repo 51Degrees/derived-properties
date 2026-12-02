@@ -26,7 +26,7 @@
 Script: HumanConfidence
 Cases:
 
-  # High. All three counted checks passed and no decisive check fired.
+  # High. Every counted check passed and no decisive check fired.
   - Name: every check passes
     Properties:
       device.IsCrawler: false
@@ -731,6 +731,41 @@ Cases:
       ip.ConnectionType: Broadband
     Expect: { Missing: [ device.HasWebDriver ] }
 
+  # A web driver reported while the window was not measured. The web
+  # driver is evidence of automation, but every property is read before
+  # any rule runs, so the unmeasured window leaves no value and the web
+  # driver rule is never reached. The case "a browser advertising a web
+  # driver" is the same request with the window measured, and is Low.
+  - Name: a web driver with an unmeasured window leaves no value
+    Properties:
+      device.IsCrawler: false
+      device.HasWebDriver: { String: "True" }
+      device.IsHeadless: false
+      device.IsVisible: { String: "Unknown" }
+      device.BrowserReleaseYear: 2026
+      device.BrowserReleaseAge: 1
+      device.BrowserPreviewYear: 2026
+      device.BrowserPreviewAge: 2
+      ip.HumanProbability: 9
+      ip.ConnectionType: Broadband
+    Expect: { Missing: [ device.IsVisible ] }
+
+  # A value of device.HasWebDriver other than True, False or Unknown
+  # cannot be read as a boolean, so it leaves no value as Unknown does.
+  - Name: a web driver value the script does not know leaves no value
+    Properties:
+      device.IsCrawler: false
+      device.HasWebDriver: { String: "N/A" }
+      device.IsHeadless: false
+      device.IsVisible: { String: "True" }
+      device.BrowserReleaseYear: 2026
+      device.BrowserReleaseAge: 1
+      device.BrowserPreviewYear: 2026
+      device.BrowserPreviewAge: 2
+      ip.HumanProbability: 9
+      ip.ConnectionType: Broadband
+    Expect: { Missing: [ device.HasWebDriver ] }
+
   # A value of device.IsVisible other than True, False or Unknown cannot
   # be read as a boolean either, so it leaves no value rather than being
   # counted for or against a human. The data does not carry such a value
@@ -815,7 +850,8 @@ Cases:
 
   # An unmeasured window and a browser past three months, which is the
   # ordinary first request from a device that has not updated recently.
-  # No value, because the window decides before the browser is looked at.
+  # No value, because device.IsVisible and device.HasWebDriver cannot be
+  # read, so no rule runs and the browser's age is never looked at.
   - Name: an unmeasured window and a browser past three months
     Properties:
       device.IsCrawler: false
@@ -833,10 +869,10 @@ Cases:
         - device.HasWebDriver
         - device.IsVisible
 
-  # A browser the data file has seen in preview but not
-  # yet in release. The release year and age are 0, which is what the
-  # typed accessor of the device detection engine hands a script for a
-  # stored N/A (common-cxx ResultsBase::getValueAsInteger).
+  # A browser the data file has seen in preview but not yet in release.
+  # The release year and age are 0, which is what the typed accessor of
+  # the device detection engine hands a script for a stored N/A
+  # (common-cxx ResultsBase::getValueAsInteger).
   - Name: a browser in preview with no release date reaches High
     Properties:
       device.IsCrawler: false

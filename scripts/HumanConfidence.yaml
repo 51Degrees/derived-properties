@@ -30,15 +30,19 @@
 # any of the three answers. The script compares both properties with
 # true, which reads them as booleans, and the format never reads Unknown
 # as a boolean, so the property has no value and the message names
-# whichever of the two held it.
-# A first page view, an integration that never runs the JavaScript and a
-# key that does not carry the two properties all get that message rather
-# than a band.
+# whichever of the two held it. A first page view and every request from
+# an integration that never runs the JavaScript get that message rather
+# than a band. This holds where the consumer hands the script the stored
+# string, as the risks below explain.
 #
-# Every property the script names is read before any rule runs, so a
-# request that says it is a crawler or a headless browser also has no
-# value until the JavaScript has run, and is Low once it has. The format
-# has no way to answer Low for those requests alone.
+# Every property the script names is read before any rule runs, so the
+# same is true of a request that gives evidence of automation from the
+# request alone, being a declared crawler, a headless browser, or a web
+# driver reported while the window was not measured. Such a request has
+# no value until the JavaScript has run, and is Low once it has. A
+# crawler that never runs the JavaScript therefore never has a value.
+# The format has no way to answer Low for those requests and no value
+# for the rest.
 #
 # A value of either property other than True, False or Unknown cannot be
 # read as a boolean either, so it also leaves no value rather than being
