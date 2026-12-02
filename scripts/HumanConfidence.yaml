@@ -1,17 +1,19 @@
 # HumanConfidence
 #
-# Returns High, Medium, Low or Unknown for the confidence that the request
-# came from a device being used by a human who is viewing the page.
+# Returns High, Medium or Low for the confidence that the request came
+# from a device being used by a human who is viewing the page. Where the
+# evidence to decide is not there, the property has no value and the
+# message names each source property that could not be read. It never
+# answers a fourth value such as Unknown.
 #
-# THIS SCRIPT IS A DRAFT AT VERSION 0.8.0. The thresholds below have not
+# THIS SCRIPT IS A DRAFT AT VERSION 0.10.0. The thresholds below have not
 # been reviewed by the 51Degrees Senior Data Operators, which is the one
 # thing holding it below 1.0.0.
 #
 # How it decides
 # --------------
-# Proof of automation answers Low first. Where the 51Degrees JavaScript
-# has not run the answer is Unknown. Otherwise signals that a human may
-# be there are counted, such as the window being in view or the
+# Proof of automation answers Low first. Otherwise signals that a human
+# may be there are counted, such as the window being in view or the
 # connection being one people browse on. Every signal passing on a
 # recently updated browser is High, one failing is Medium, and more is
 # Low.
@@ -20,104 +22,38 @@
 # exact checks are the Checks and Rules below, and the cases file proves
 # them, so they are not described again here.
 #
-# What changed in 0.8.0, and why
-# ------------------------------
-# A browser version the data has seen in preview, as a beta or developer
-# build, but not yet in release carries no release date. Release day is
-# the same until the data catches up. 0.7.0 read that as a browser that
-# is not current, so people on a beta, a developer build or a release
-# from that morning lost a check for keeping their browser up to date.
-# Where there is no release date the preview date now stands in for it.
+# No value until the window has been measured
+# -------------------------------------------
+# device.IsVisible and device.HasWebDriver are measured by the 51Degrees
+# JavaScript, and until it has run the data holds the string Unknown for
+# both. Nothing has then measured the window, so there is no evidence for
+# any of the three answers. The script compares both properties with
+# true, which reads them as booleans, and the format never reads Unknown
+# as a boolean, so the property has no value and the message names
+# whichever of the two held it. A first page view and every request from
+# an integration that never runs the JavaScript get that message rather
+# than a band. This holds where the consumer hands the script the stored
+# string, as the risks below explain.
 #
-# What changed in 0.7.0, and why
-# ------------------------------
-# Unknown is now a value this property returns, and it is the answer
-# wherever the 51Degrees JavaScript has not run. Until that JavaScript
-# runs the data holds the string Unknown for device.IsVisible and
-# device.HasWebDriver, and 0.5.0 and 0.6.0 read that as a window that
-# was neither in view nor out of it and capped the answer at Medium.
+# Every property the script names is read before any rule runs, so the
+# same is true of a request that gives evidence of automation from the
+# request alone, being a declared crawler, a headless browser, or a web
+# driver reported while the window was not measured. Such a request has
+# no value until the JavaScript has run, and is Low once it has. A
+# crawler that never runs the JavaScript therefore never has a value.
+# The format has no way to answer Low for those requests and no value
+# for the rest.
 #
-# The rule that replaces the cap is that an unknown input gives an
-# unknown output. Medium is a result. It says the evidence was gathered
-# and pointed both ways, which is a different statement from the
-# evidence never having been gathered, and a caller could not tell the
-# two apart. A first page view, a server to server integration that
-# never runs the JavaScript, and a key that does not carry the two
-# properties all answered Medium, and a mark that draws amber for Medium
-# drew amber on every one of them for ever. Unknown says what happened,
-# which is that nothing measured the window, and a consumer can decide
-# what to do with that.
+# A value of either property other than True, False or Unknown cannot be
+# read as a boolean either, so it also leaves no value rather than being
+# counted for or against a human.
 #
-# Because the unmeasured case is answered before any counted rule runs,
-# the second window check that 0.5.0 added to make Unknown neutral has
-# nothing left to do and is removed. The window is now one check, read
-# by High and Medium alike, and a window that was measured and found not
-# in view counts as one failed check exactly as it did before.
-#
-# The three decisive checks stay ahead of the Unknown rule. A request
-# that says it is a crawler is Low whether or not any JavaScript ran,
-# because that is proof of automation from the request alone, and the
-# same holds for a browser that advertises no visible window. Whether
-# Unknown should instead come first, so that nothing is decided until
-# the JavaScript has run, is a choice for the Senior Data Operators and
-# is the one place this version takes a position rather than following
-# from the rule above.
-#
-# What changed in 0.6.0, and why
-# ------------------------------
-# High now needs a browser released in the last three months, where it
-# used to accept anything under two years. A browser older than three
-# months does not fail a check and cannot on its own take a request to
-# Low, it only stops the answer being High, so the effect is a cap.
-#
-# The reason is that browsers update themselves. A person using a
-# browser does nothing to keep it current, so a browser more than three
-# months behind is a browser whose updates were stopped, and something
-# stopped them. That is an image left running, a device nobody tends, or
-# a profile kept for automation, and none of those is a person looking
-# at the page, which is what High claims.
-#
-# Two years was never a statement about a person, it was the point past
-# which a browser stops being supported, and BrowserIsCurrent still
-# measures that. Three months is about the release cadence of the major
-# browsers, so a browser that is updating normally sits inside it.
-#
-# This rests on the release ages in the data file being maintained. A
-# stale or wrong release date now decides whether a request can reach
-# High at all, where before it only mattered near the two year line.
-#
-# This does not make High rare for real visitors. A browser that is
-# updating itself is almost always inside three months, so an ordinary
-# person who has run the JavaScript still reaches High. What it excludes
-# is the browser that stopped updating, which is the case worth
-# excluding.
-#
-# What changed in 0.5.0, and why
-# ------------------------------
-# device.IsVisible and device.HasWebDriver are read as strings rather
-# than as Bools, so that the script can see the value Unknown, which is
-# what the data carries for both until the 51Degrees JavaScript has run.
-#
-# Version 0.4.0 read the two as Bools, which gave it no way to tell a
-# window that was measured and was not in view from a window nobody
-# measured, and it charged the second of those with a failed check. The
-# Medium rule allows one failed check, so the unmeasured window had
-# already spent it and one more ordinary signal took the request to Low.
-# Measured against the live service from a home broadband line rated 10
-# out of 10 for carrying people, changing nothing but the User-Agent,
-# Safari on an iPhone came out Low, and Low is published as almost
-# certainly no human being involved in viewing the page.
-#
-# Why Unknown is a value and IsMandatory is false
-# -----------------------------------------------
-# Unknown says every property was read and the one that decides the
-# question had not been measured. No value says a property the script
-# names could not be read, and its message names that property. The two
-# are different facts and a consumer needs to be able to tell them apart.
-#
+# Why IsMandatory is false
+# ------------------------
 # IsMandatory is false because the property has no value wherever any
-# source property cannot be read. DefaultValue is absent because the
-# rules end in an Else, so nothing ever reads it.
+# source property cannot be read, which includes every request before
+# the JavaScript has run. DefaultValue is absent because the rules end in
+# an Else, so nothing ever reads it.
 #
 # The thresholds, and what each rests on
 # --------------------------------------
@@ -134,7 +70,21 @@
 # about the point past which a browser stops being supported.
 #
 # 3 months for a fresh browser is chosen and awaiting review. It is about
-# the release cadence of the major browsers, as the 0.6.0 entry explains.
+# the release cadence of the major browsers. Browsers update themselves,
+# so a browser more than three months behind is one whose updates were
+# stopped, such as an image left running, a device nobody tends or a
+# profile kept for automation, and none of those is a person looking at
+# the page, which is what High claims. An older browser does not fail a
+# check, it only stops the answer being High. This rests on the release
+# ages in the data file being maintained, because a stale release date
+# decides whether a request can reach High at all.
+#
+# A browser version the data has seen in preview, as a beta or developer
+# build, but not yet in release carries no release date, and so does a
+# release on its first day until the data catches up. Where there is no
+# release date the preview date stands in for it, so that a person on a
+# beta, a developer build or a release from that morning is not counted
+# against for keeping their browser up to date.
 #
 # The preview thresholds are the release thresholds, chosen so that a
 # browser in preview is judged as a released browser of the same age
@@ -180,11 +130,11 @@
 # script trusting the description would never have matched that value.
 # The value set here was read from a production data file.
 #
-# Unknown fails this check, so a request that is otherwise perfect comes
-# out Medium rather than High. That is settled rather than open. Unknown
-# means only that we do not know whether the connection can have people
-# attached to it, and not knowing that is enough to stop a request being
-# called High whilst not being evidence of automation, which is Medium.
+# A connection type of Unknown fails this check, so a request that is
+# otherwise perfect comes out Medium rather than High. Unknown means only
+# that we do not know whether the connection can have people attached to
+# it, and not knowing that is enough to stop a request being called High
+# whilst not being evidence of automation, which is Medium.
 #
 # Risks that are not settled
 # --------------------------
@@ -200,6 +150,17 @@
 # instead, as the reference evaluator does, cannot read N/A as an Int,
 # so for a browser in preview it gets no value rather than a band.
 #
+# The same typed accessor works the other way for the two JavaScript
+# properties. Its boolean form is true only for the stored string True,
+# so it hands a script false for Unknown. A consumer reading
+# device.IsVisible through it counts an unmeasured window as one that
+# was measured and found out of view, giving Medium or Low where this
+# script means no value. A consumer therefore has to hand the script the
+# stored string for these two, so that Unknown is never read as false,
+# whilst still reading the release dates through the typed accessor. The
+# cases pass both as strings, so they cannot show whether a consumer
+# does this, and each consumer needs its own test against the engine.
+#
 # What holds this script below 1.0.0
 # ----------------------------------
 # The 51Degrees Senior Data Operators have not reviewed the thresholds or
@@ -210,10 +171,10 @@
 
 Format: 1
 Name: HumanConfidence
-Version: 0.8.0
+Version: 0.10.0
 Output:
   Name: HumanConfidence
-  Description: The confidence that the request came from a device being used by a human who is viewing the page. Returns one of High, Medium, Low or Unknown. Whether the browser window was in view cannot be known from the request alone, so until the 51Degrees JavaScript has run the answer is Unknown.
+  Description: The confidence that the request came from a device being used by a human who is viewing the page. Returns one of High, Medium or Low. Where it can't be worked out, it has no value, with a message saying why.
   ValueType: string
   IsList: false
   IsMandatory: false
@@ -228,15 +189,13 @@ Output:
       Description: The evidence is mixed and the request cannot be placed either way. A human may be viewing the page.
     - Name: Low
       Description: Almost certainly no human is directly involved in viewing the page content.
-    - Name: Unknown
-      Description: The 51Degrees JavaScript has not run on this request, so whether the browser window was in view was never measured and no confidence can be given. The first request of a session, and every request of an integration that never runs the JavaScript, answers this.
 Checks:
   IsCrawler:    { Property: device.IsCrawler,    Eq: true }
-  HasWebDriver: { Property: device.HasWebDriver, Eq: "True" }
+  # HasWebDriver and IsVisible are read as booleans so that the stored
+  # Unknown, before the JavaScript has run, leaves no value.
+  HasWebDriver: { Property: device.HasWebDriver, Eq: true }
   IsHeadless:   { Property: device.IsHeadless,   Eq: true }
-  WindowNotMeasured: { Property: device.IsVisible,    Eq: "Unknown" }
-  WebDriverNotAsked: { Property: device.HasWebDriver, Eq: "Unknown" }
-  WindowInView: { Property: device.IsVisible,    Eq: "True" }
+  WindowInView: { Property: device.IsVisible,    Eq: true }
   # A missing release date reaches the script as 0, so Le: 0 is how one
   # is recognised. The preview year is tested for the reason given on
   # BrowserIsFresh.
@@ -280,9 +239,6 @@ Rules:
     Then: Low
   - When: { Check: IsHeadless }
     Then: Low
-  - When:
-      Any: [ { Check: WindowNotMeasured }, { Check: WebDriverNotAsked } ]
-    Then: Unknown
   - When:
       Failed: [WindowInView, BrowserIsFresh, BrowserIsCurrent,
         AddressNotAgainstHuman, ConnectionCarriesPeople]
