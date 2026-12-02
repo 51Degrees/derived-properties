@@ -153,10 +153,13 @@
 # The same typed accessor works the other way for the two JavaScript
 # properties. Its boolean form is true only for the stored string True,
 # so it hands a script false for Unknown. A consumer reading
-# device.IsVisible through it would count an unmeasured window as one
-# that was measured and found out of view, giving Medium or Low where
-# this script means no value. A consumer has to hand the script the
-# stored string for these two, so that Unknown is never read as false.
+# device.IsVisible through it counts an unmeasured window as one that
+# was measured and found out of view, giving Medium or Low where this
+# script means no value. A consumer therefore has to hand the script the
+# stored string for these two, so that Unknown is never read as false,
+# whilst still reading the release dates through the typed accessor. The
+# cases pass both as strings, so they cannot show whether a consumer
+# does this, and each consumer needs its own test against the engine.
 #
 # What holds this script below 1.0.0
 # ----------------------------------
